@@ -32,6 +32,8 @@ export class AssistRequest {
   @Column({ type: 'smallint', default: 0 }) bellCount: number;
   @Column({ type: 'timestamptz', nullable: true }) lastBellAt: Date | null;
     @Column({ type: 'varchar', nullable: true }) trackingHash: string | null;
+      @Column({ type: 'varchar', length: 40, nullable: true }) acceptedByLabel: string | null;
+  @Column({ type: 'varchar', length: 40, nullable: true }) servedByLabel: string | null;
   @Column({ type: 'varchar' }) type: RequestType;
   @Column({ type: 'text', nullable: true }) details: string | null;
   @Column({ type: 'varchar', default: 'pending' }) status: RequestStatus;

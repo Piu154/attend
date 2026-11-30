@@ -31,7 +31,7 @@ export class AdminVenuesService {
   /** Every venue with its usage, limits and calculated monthly bill. */
   async rows(onlyId?: string) {
     const rows = await this.ds.query(
-      `SELECT r."id", r."name", r."email", r."slug", r."tenantType", r."planTier", r."status", r."paymentStatus",
+      `SELECT r."id", r."name", r."email", r."slug", r."tenantType", r."planTier", r."status", r."paymentStatus", r."googleReviewUrl",
               to_char(r."paidUntil", 'YYYY-MM-DD') AS "paidUntil", r."createdAt",
               (SELECT count(*) FROM "branches" b WHERE b."restaurantId" = r."id")::int AS "branchCount",
               (SELECT count(*) FROM "restaurant_tables" t JOIN "branches" b ON b."id" = t."branchId"
@@ -50,7 +50,7 @@ export class AdminVenuesService {
       const payment = r.paymentStatus === 'paid' && r.paidUntil && r.paidUntil < today ? 'overdue' : r.paymentStatus;
       return {
         id: r.id, name: r.name, email: r.email, slug: r.slug, tenantType: r.tenantType, status: r.status,
-        planTier: r.planTier, planLabel: plan.label, createdAt: r.createdAt,
+        planTier: r.planTier, planLabel: plan.label, createdAt: r.createdAt, googleReviewUrl: r.googleReviewUrl,
         usage: {
           branches: r.branchCount, includedBranches: plan.includedBranches,
           activeTables: r.activeTableCount, includedTables: plan.includedTables,
@@ -129,6 +129,11 @@ export class AdminVenuesService {
     if (dto.name !== undefined) r.name = dto.name.trim();
     if (dto.phone !== undefined) r.phone = dto.phone.trim() || null;
     if (dto.address !== undefined) r.address = dto.address.trim() || null;
+        if (dto.googleReviewUrl !== undefined) {
+      const url = dto.googleReviewUrl.trim();
+      if (url && !/^https:\/\/\S+$/i.test(url)) throw new BadRequestException('The Google review link must start with https://');
+      r.googleReviewUrl = url || null;
+    }
     await this.repo.save(r);
     return this.one(id);
   }

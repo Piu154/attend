@@ -3,12 +3,14 @@ import { CurrentRestaurant, CurrentUser, RestaurantGuard } from '../common/resta
 import { Restaurant } from '../entities/restaurant.entity';
 import { User } from '../entities/user.entity';
 import { AssistService } from '../services/assist.service';
-import { QueueQueryDto, RejectRequestDto } from '../dto/assist.dto';
+import { QueueQueryDto, StaffActionDto } from '../dto/assist.dto';
+import { cleanLabel } from '../common/labels';
 
 /**
  * The live request board.
- * A branch staff login only ever sees and changes ITS OWN branch. A venue-level login
- * (no branch) can look at every branch, or one with ?branchId=
+ * A branch staff login only ever sees and changes ITS OWN branch.
+ * Staff accept a request (In Progress), reassure a waiting customer, and mark it Served.
+ * "Staff 1 / Staff 2" is just a label sent by the phone that taps the button.
  */
 @Controller('requests')
 @UseGuards(RestaurantGuard)
@@ -25,23 +27,19 @@ export class RequestsController {
     return this.svc.history(r.id, u?.branchId ?? q.branchId);
   }
 
+  /** "Someone is on it, please wait": reassures a waiting customer (every 2 minutes, at most twice per round). */
   @Patch(':id/bell')
   bell(@CurrentRestaurant() r: Restaurant, @CurrentUser() u: User | null, @Param('id', ParseUUIDPipe) id: string) {
     return this.svc.bell(r.id, id, u?.branchId ?? undefined);
   }
 
   @Patch(':id/approve')
-  approve(@CurrentRestaurant() r: Restaurant, @CurrentUser() u: User | null, @Param('id', ParseUUIDPipe) id: string) {
-    return this.svc.approve(r.id, id, u?.branchId ?? undefined, u?.id);
+  approve(@CurrentRestaurant() r: Restaurant, @CurrentUser() u: User | null, @Param('id', ParseUUIDPipe) id: string, @Body() dto: StaffActionDto) {
+    return this.svc.approve(r.id, id, u?.branchId ?? undefined, u?.id, cleanLabel(dto.staff));
   }
 
-  @Patch(':id/reject')
-  reject(@CurrentRestaurant() r: Restaurant, @CurrentUser() u: User | null, @Param('id', ParseUUIDPipe) id: string, @Body() dto: RejectRequestDto) {
-    return this.svc.reject(r.id, id, dto.reason, u?.branchId ?? undefined);
-  }
-
-  @Patch(':id/close')
-  close(@CurrentRestaurant() r: Restaurant, @CurrentUser() u: User | null, @Param('id', ParseUUIDPipe) id: string) {
-    return this.svc.close(r.id, id, u?.branchId ?? undefined);
+  @Patch(':id/serve')
+  serve(@CurrentRestaurant() r: Restaurant, @CurrentUser() u: User | null, @Param('id', ParseUUIDPipe) id: string, @Body() dto: StaffActionDto) {
+    return this.svc.serve(r.id, id, u?.branchId ?? undefined, cleanLabel(dto.staff));
   }
 }

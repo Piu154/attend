@@ -18,6 +18,7 @@ export class UpdateVenueDto {
   @IsOptional() @IsString() @MinLength(2) @MaxLength(120) name?: string;
   @IsOptional() @IsString() @MaxLength(30) phone?: string;
   @IsOptional() @IsString() @MaxLength(300) address?: string;
+    @IsOptional() @IsString() @MaxLength(500) googleReviewUrl?: string; // empty text removes it
 }
 
 export class PaymentDto {

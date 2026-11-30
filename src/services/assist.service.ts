@@ -26,8 +26,10 @@ export class AssistService implements OnModuleInit, OnModuleDestroy {
     const n = Number(this.cfg.get(key));
     return Number.isFinite(n) && n > 0 ? n : fallback;
   }
-  // after staff accepted, how long the customer waits before "Raise again" (default 5 minutes)
+  // how long a customer waits before they can send the request again (default 5 minutes)
   private get cooldownMs() { return this.num('REMIND_COOLDOWN_SECONDS', 300) * 1000; }
+  // gap between two "someone is on it" messages from staff (default 2 minutes, at most twice per round)
+  private get bellGapMs() { return this.num('BELL_GAP_SECONDS', 120) * 1000; }
   // after this long without an answer, staff see the request as OVERDUE (default 5 minutes)
   private get overdueSeconds() { return this.num('REQUEST_OVERDUE_SECONDS', 300); }
 
@@ -38,27 +40,31 @@ export class AssistService implements OnModuleInit, OnModuleDestroy {
   }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
 
+  /** Tickets nobody finished (waiting OR in progress) are closed after 30 minutes without activity. */
   async sweep() {
     await this.repo.query(
-      `UPDATE "assist_requests" SET "status"='completed', "closedBy"='timeout', "closedAt"=now()
-       WHERE "status"='approved' AND "approvedAt" < now() - ($1 * interval '1 minute')`,
-      [this.num('REQUEST_AUTO_CLOSE_MINUTES', 30)],
-    );
-    await this.repo.query(
       `UPDATE "assist_requests" SET "status"='expired', "closedBy"='timeout', "closedAt"=now()
-       WHERE "status"='pending' AND "createdAt" < now() - ($1 * interval '1 minute')`,
-      [this.num('REQUEST_PENDING_EXPIRE_MINUTES', 120)],
+       WHERE "status" IN ('pending','approved')
+         AND GREATEST("createdAt", "remindedAt", "approvedAt") < now() - ($1 * interval '1 minute')`,
+      [this.num('REQUEST_AUTO_CLOSE_MINUTES', 30)],
     );
   }
 
   // ---- views ----
+  /** When the customer may send the request again (null once it is finished). */
+  private sendAgainAt(r: AssistRequest): string | null {
+    if (r.status !== 'pending' && r.status !== 'approved') return null;
+    const since = r.status === 'approved' && r.approvedAt ? r.approvedAt : (r.remindedAt ?? r.createdAt);
+    return new Date(since.getTime() + this.cooldownMs).toISOString();
+  }
+
   private customerView(r: AssistRequest) {
     return {
       id: r.id, type: r.type, details: r.details, status: r.status, reminders: r.reminders,
-      rejectReason: r.rejectReason, bellAt: iso(r.bellAt), createdAt: iso(r.createdAt),
+      rejectReason: r.rejectReason, bellAt: iso(r.lastBellAt ?? r.bellAt), bellCount: r.bellCount, createdAt: iso(r.createdAt),
       approvedAt: iso(r.approvedAt), closedAt: iso(r.closedAt),
-      // "Raise again" opens this long after staff accepted and nobody came
-      remindAvailableAt: r.status === 'approved' && r.approvedAt ? new Date(r.approvedAt.getTime() + this.cooldownMs).toISOString() : null,
+      // "Send it again" opens this long after the request was sent, accepted, or last sent again
+      remindAvailableAt: this.sendAgainAt(r),
     };
   }
   private staffView(r: AssistRequest) {
@@ -67,11 +73,15 @@ export class AssistService implements OnModuleInit, OnModuleDestroy {
       branch: { id: r.branchId, name: r.branch?.branchName },
       table: { id: r.tableId, number: r.table?.tableNumber },
       type: r.type, details: r.details, status: r.status, reminders: r.reminders,
-      remindedAt: iso(r.remindedAt), bellAt: iso(r.bellAt), createdAt: iso(r.createdAt),
+      remindedAt: iso(r.remindedAt), bellAt: iso(r.lastBellAt ?? r.bellAt), bellCount: r.bellCount, createdAt: iso(r.createdAt),
+      // when staff may next tell the customer "someone is on it" (null when not allowed any more)
+      bellAvailableAt: r.status === 'pending' && r.bellCount < 2
+        ? new Date(Math.max(r.createdAt.getTime(), r.remindedAt?.getTime() ?? 0, r.lastBellAt?.getTime() ?? 0) + this.bellGapMs).toISOString() : null,
       overdue: r.status === 'pending' && Date.now() - r.createdAt.getTime() > this.overdueSeconds * 1000,
       approvedAt: iso(r.approvedAt), closedAt: iso(r.closedAt), closedBy: r.closedBy, rejectReason: r.rejectReason,
-      // the branch login is shared, so we show the branch account, never a person
-      acceptedBy: r.acceptedBy ? `${r.branch?.branchName ?? 'Branch'} Staff` : null,
+      // the branch login is shared, so this is a label picked on the phone ("Staff 2"), not an account
+      acceptedBy: r.acceptedByLabel ?? (r.acceptedBy ? `${r.branch?.branchName ?? 'Branch'} Staff` : null),
+      servedBy: r.servedByLabel,
     };
   }
 
@@ -110,42 +120,25 @@ export class AssistService implements OnModuleInit, OnModuleDestroy {
     return { serverTime: new Date().toISOString(), request: fresh ? this.customerView(r) : null };
   }
 
-  private async ownedByToken(token: string, id: string) {
-    const info = await this.tables.resolveToken(token);
-    const r = await this.repo.findOne({ where: { id, tableId: info.table.id } });
-    if (!r) throw new NotFoundException('Request not found');
-    return r;
-  }
-
   /**
-   * "Raise again": only after staff accepted and nobody came, and only after the wait time.
-   * The request goes back to the top of the staff queue as re-raised.
+   * The customer sends the request again, after the wait time, if it is still not resolved
+   * (whether staff have not answered yet, or accepted it and nobody came). It goes back to the top
+   * of the staff screen as "raised again" and a fresh round starts.
    */
   private async raise(r: AssistRequest) {
-    if (r.status === 'pending') throw new ConflictException('Your request is still waiting. Staff can already see it.');
-    if (r.status !== 'approved') throw new ConflictException(`Request is already ${r.status}`);
-    const wait = r.approvedAt!.getTime() + this.cooldownMs - Date.now();
+    if (r.status !== 'pending' && r.status !== 'approved') throw new ConflictException(`Request is already ${r.status}`);
+    const since = r.status === 'approved' && r.approvedAt ? r.approvedAt : (r.remindedAt ?? r.createdAt);
+    const wait = since.getTime() + this.cooldownMs - Date.now();
     if (wait > 0) {
-      throw new HttpException({ statusCode: 429, message: 'Please wait a little before raising it again', retryAfterSeconds: Math.ceil(wait / 1000) }, 429);
+      throw new HttpException({ statusCode: 429, message: 'Please wait a little before sending it again', retryAfterSeconds: Math.ceil(wait / 1000) }, 429);
     }
-    const res = await this.repo.update({ id: r.id, status: 'approved' }, {
-      status: 'pending', approvedAt: null, acceptedBy: null, bellAt: null, remindedAt: new Date(), reminders: () => '"reminders" + 1',
+    const res = await this.repo.update({ id: r.id, status: r.status }, {
+      status: 'pending', approvedAt: null, acceptedBy: null, bellAt: null, bellCount: 0, lastBellAt: null,
+      remindedAt: new Date(), reminders: () => '"reminders" + 1',
     });
     if (!res.affected) throw new ConflictException('This request just changed. Please check again.');
     return { request: this.customerView(await this.repo.findOneOrFail({ where: { id: r.id } })) };
   }
-
-  /** Only the customer completes, and only after staff accepted. */
-  private async finish(r: AssistRequest) {
-    const res = await this.repo.update({ id: r.id, status: 'approved' }, { status: 'completed', closedBy: 'customer', closedAt: new Date() });
-    if (!res.affected) {
-      throw new ConflictException(r.status === 'pending' ? 'Staff have not accepted this request yet' : `Request is already ${r.status}`);
-    }
-    return { request: this.customerView(await this.repo.findOneOrFail({ where: { id: r.id } })) };
-  }
-
-  async remind(token: string, id: string) { return this.raise(await this.ownedByToken(token, id)); }
-  async complete(token: string, id: string) { return this.finish(await this.ownedByToken(token, id)); }
 
   // ---- customer tracking link (no QR, no login) ----
   private async byTracking(token: string) {
@@ -165,10 +158,11 @@ export class AssistService implements OnModuleInit, OnModuleDestroy {
       branch: { name: r.branch.branchName, address: r.branch.address },
       table: { number: r.table.tableNumber },
       request: this.customerView(r),
+      // after a BILL is served the customer is invited to leave a Google review
+      reviewUrl: r.type === 'bill' && r.status === 'completed' ? r.branch.restaurant.googleReviewUrl : null,
     };
   }
   async trackRaise(token: string) { return this.raise(await this.byTracking(token)); }
-  async trackComplete(token: string) { return this.finish(await this.byTracking(token)); }
 
   // ---- staff side ----
   async queue(restaurantId: string, branchId?: string) {
@@ -209,17 +203,38 @@ export class AssistService implements OnModuleInit, OnModuleDestroy {
     return this.staffView(await this.repo.findOneOrFail({ where: { id }, relations: { table: true, branch: true } }));
   }
 
-  bell(restaurantId: string, id: string, branchId?: string) {
-    return this.transition(restaurantId, id, 'pending', { bellAt: new Date() }, branchId);
+  /**
+   * "Someone is on it, please wait". Only while the request is still waiting, every 2 minutes,
+   * at most twice per round. One atomic update, so two staff phones can never both send it.
+   */
+  async bell(restaurantId: string, id: string, branchId?: string) {
+    const qb = this.repo
+      .createQueryBuilder()
+      .update(AssistRequest)
+      .set({ bellCount: () => '"bellCount" + 1', lastBellAt: () => 'now()', bellAt: () => 'now()' })
+      .where('"id" = :id AND "restaurantId" = :restaurantId', { id, restaurantId })
+      .andWhere(`"status" = 'pending' AND "bellCount" < 2`)
+      .andWhere(`now() - GREATEST("createdAt", "remindedAt", "lastBellAt") >= make_interval(secs => :gap)`, { gap: this.bellGapMs / 1000 });
+    if (branchId) qb.andWhere('"branchId" = :branchId', { branchId });
+    const res = await qb.execute();
+    if (!res.affected) {
+      const cur = await this.repo.findOne({ where: { id, restaurantId, ...(branchId ? { branchId } : {}) } });
+      if (!cur) throw new NotFoundException('Request not found');
+      if (cur.status !== 'pending') throw new ConflictException(`Request is already ${cur.status}`);
+      if (cur.bellCount >= 2) throw new ConflictException('The customer has already been reassured twice. They can send the request again after a few minutes.');
+      const last = Math.max(cur.createdAt.getTime(), cur.remindedAt?.getTime() ?? 0, cur.lastBellAt?.getTime() ?? 0);
+      throw new HttpException({ statusCode: 429, message: 'Please wait a little before reassuring the customer again', retryAfterSeconds: Math.max(1, Math.ceil((last + this.bellGapMs - Date.now()) / 1000)) }, 429);
+    }
+    return this.staffView(await this.repo.findOneOrFail({ where: { id }, relations: { table: true, branch: true } }));
   }
-  approve(restaurantId: string, id: string, branchId?: string, userId?: string) {
-    return this.transition(restaurantId, id, 'pending', { status: 'approved', approvedAt: new Date(), acceptedBy: userId ?? null }, branchId);
+  approve(restaurantId: string, id: string, branchId?: string, userId?: string, label?: string) {
+    return this.transition(restaurantId, id, 'pending', { status: 'approved', approvedAt: new Date(), acceptedBy: userId ?? null, acceptedByLabel: label ?? null }, branchId);
+  }
+  /** Staff mark the request as served. This closes it, and the customer sees "Thank you! Need anything else?" */
+  serve(restaurantId: string, id: string, branchId?: string, label?: string) {
+    return this.transition(restaurantId, id, 'approved', { status: 'completed', closedBy: 'staff', closedAt: new Date(), servedByLabel: label ?? null }, branchId);
   }
   reject(restaurantId: string, id: string, reason?: string, branchId?: string) {
     return this.transition(restaurantId, id, 'pending', { status: 'rejected', rejectReason: reason?.trim() || null, closedBy: 'staff', closedAt: new Date() }, branchId);
-  }
-  /** Staff force-close an accepted request the customer never confirmed. */
-  close(restaurantId: string, id: string, branchId?: string) {
-    return this.transition(restaurantId, id, 'approved', { status: 'completed', closedBy: 'staff', closedAt: new Date() }, branchId);
   }
 }
