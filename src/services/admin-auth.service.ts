@@ -7,7 +7,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as argon2 from 'argon2';
 import { randomBytes, createHash } from 'crypto';
-
+import { AdminRole } from '../entities/admin-user.entity';
+import { timingSafeEqual } from 'crypto';
 import { AdminUser } from '../entities/admin-user.entity';
 import { AdminSession } from '../entities/admin-session.entity';
 
@@ -35,7 +36,60 @@ export class AdminAuthService {
   private idleTtl(): number {
     return Number(process.env.ADMIN_SESSION_IDLE_MINUTES || 60) * 60 * 1000;
   }
+async bootstrap(
+  email: string,
+  password: string,
+  fullName: string,
+) {
+  // Allow registration only if no Super Admin exists.
+  const existing = await this.users.count({
+    where: { role: AdminRole.SUPER_ADMIN },
+  });
 
+  if (existing > 0) {
+    throw new UnauthorizedException(
+      'Initial admin registration is already completed',
+    );
+  }
+
+  const normalizedEmail = email.trim().toLowerCase();
+
+  const existingEmail = await this.users.findOne({
+    where: { email: normalizedEmail },
+  });
+
+  if (existingEmail) {
+    throw new UnauthorizedException('Email already registered');
+  }
+
+  if (password.length < 12) {
+    throw new UnauthorizedException(
+      'Password must contain at least 12 characters',
+    );
+  }
+
+  const passwordHash = await argon2.hash(password);
+
+  const admin = this.users.create({
+    email: normalizedEmail,
+    passwordHash,
+    fullName: fullName.trim(),
+    role: AdminRole.SUPER_ADMIN,
+    isActive: true,
+  });
+
+  const saved = await this.users.save(admin);
+
+  return {
+    message: 'Initial admin account created successfully',
+    admin: {
+      id: saved.id,
+      email: saved.email,
+      fullName: saved.fullName,
+      role: saved.role,
+    },
+  };
+}
   private cookieOptions() {
     const sameSite = process.env.ADMIN_COOKIE_SAME_SITE || 'lax';
 

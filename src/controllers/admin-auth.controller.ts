@@ -1,4 +1,3 @@
-
 import {
   Body,
   Controller,
@@ -35,11 +34,41 @@ export class AdminAuthController {
     return this.auth.login(body.email, body.password, res, req);
   }
 
- @Get('me')
-async me(@Req() req: Request) {
-  const token = req.cookies?.[this.auth.getCookieName()];
-  return this.auth.me(token);
-}
+  @Get('me')
+  async me(@Req() req: Request) {
+    const token = req.cookies?.[this.auth.getCookieName()];
+    return this.auth.me(token);
+  }
+
+  // Initial Super Admin registration
+  @Post('bootstrap')
+  @HttpCode(201)
+  async bootstrap(
+    @Body()
+    body: {
+      email: string;
+      password: string;
+      fullName: string;
+    },
+  ) {
+    if (
+      !body ||
+      typeof body.email !== 'string' ||
+      typeof body.password !== 'string' ||
+      typeof body.fullName !== 'string' ||
+      !body.email.trim() ||
+      !body.password ||
+      !body.fullName.trim()
+    ) {
+      throw new UnauthorizedException('Invalid registration details');
+    }
+
+    return this.auth.bootstrap(
+      body.email,
+      body.password,
+      body.fullName,
+    );
+  }
 
   @Post('logout')
   @HttpCode(200)
