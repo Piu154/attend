@@ -53,8 +53,23 @@ import { StaffLabelsReview1700000000009 } from './migrations/1700000000009-staff
 import { TrackController } from './controllers/track.controller';
 import { AdminStaffService } from './services/admin-staff.service';
 import { AdminStaffController } from './controllers/admin-staff.controller';
+import { AdminUser } from './entities/admin-user.entity';
+import { AdminSession } from './entities/admin-session.entity';
+import { AdminPasswordReset } from './entities/admin-password-reset.entity';
+import { AdminActivityLog } from './entities/admin-activity-log.entity';
+import { AdminAuthController } from './controllers/admin-auth.controller';
+import { AdminAuthService } from './services/admin-auth.service';
+import { AdminAuth1700000000010 } from './migrations/1700000000010-admin-auth';
+import { AdminUsersController } from './controllers/admin-users.controller';
+import { AdminUsersService } from './services/admin-users.service';
+import { AdminSessionGuard } from './common/admin-session.guard';
+import { AdminSessionService } from './services/admin-session.service';
 const entities = [Restaurant, Branch, RestaurantTable, QrCode, MenuCategory, MenuItem, AssistRequest,
-  RestaurantSettings, User, CustomerSession, RequestNotification, RequestStatusHistory];
+  RestaurantSettings, User, CustomerSession, RequestNotification, RequestStatusHistory,AdminUser,
+  AdminSession,
+  AdminPasswordReset,
+  AdminActivityLog,
+];
 
 @Module({
   imports: [
@@ -75,14 +90,15 @@ const entities = [Restaurant, Branch, RestaurantTable, QrCode, MenuCategory, Men
         type: 'postgres' as const,
         url: cfg.get<string>('DATABASE_URL') ?? 'postgres://attend:attend@localhost:5432/attend',
         entities,
-       migrations: [InitSchema1700000000000, MenuSchema1700000000001, AssistRequests1700000000002, Phase2Design1700000000003, RequestBell1700000000004,PlatformUpgrade1700000000005,BranchStaff1700000000006,RequestTracking1700000000007,FiveServices1700000000008, StaffLabelsReview1700000000009],
+       migrations: [InitSchema1700000000000, MenuSchema1700000000001, AssistRequests1700000000002, Phase2Design1700000000003, RequestBell1700000000004,PlatformUpgrade1700000000005,BranchStaff1700000000006,RequestTracking1700000000007,FiveServices1700000000008, StaffLabelsReview1700000000009,AdminAuth1700000000010,],
         migrationsRun: true,
         synchronize: false,
       }),
     }),
     TypeOrmModule.forFeature(entities),
   ],
-  controllers: [RestaurantsController, AdminController, RootController,BranchesController, TablesController, PublicController, MenuController, CustomerPageController, AssistPublicController, RequestsController, HealthController, AuthController,AdminVenuesController,AdminStaffController,TrackController],
-  providers: [AdminVenuesService,AuthService, AssistService, MenuService, RestaurantsService, BranchesService, TablesService, AdminGuard, RestaurantGuard,AdminStaffService],
+  controllers: [AdminUsersController,AdminAuthController,RestaurantsController, AdminController, RootController,BranchesController, TablesController, PublicController, MenuController, CustomerPageController, AssistPublicController, RequestsController, HealthController, AuthController,AdminVenuesController,AdminStaffController,TrackController],
+  providers: [AdminUsersService,AdminSessionService,
+AdminSessionGuard,AdminAuthService,AdminVenuesService,AuthService, AssistService, MenuService, RestaurantsService, BranchesService, TablesService, AdminGuard, RestaurantGuard,AdminStaffService],
 })
 export class AppModule {}
