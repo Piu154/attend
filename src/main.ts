@@ -12,6 +12,15 @@ app.setGlobalPrefix('api', {
     { path: 't/:token', method: RequestMethod.GET }
   ]
 });
+
+app.setGlobalPrefix('api', {
+  exclude: [
+    { path: '', method: RequestMethod.GET },
+    { path: 'api', method: RequestMethod.GET },
+    { path: 't/:token', method: RequestMethod.GET }
+  ]
+});
+
   app.enableCors();
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   const port = Number(process.env.PORT) || 3000;
