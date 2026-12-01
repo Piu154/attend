@@ -3,122 +3,431 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ATTEND</title>
+<meta name="theme-color" content="#d32f2f">
+<title>ATTEND | Customer Portal</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        bg: 'rgb(var(--bg) / <alpha-value>)',
+        ink: 'rgb(var(--ink) / <alpha-value>)',
+        card: 'rgb(var(--card) / <alpha-value>)',
+        line: 'rgb(var(--line) / <alpha-value>)',
+        muted: 'rgb(var(--muted) / <alpha-value>)',
+        accent: 'rgb(var(--accent) / <alpha-value>)',
+        'accent-soft': 'rgb(var(--accent-soft) / <alpha-value>)',
+        'on-accent': 'rgb(var(--on-accent) / <alpha-value>)',
+        ok: 'rgb(var(--ok) / <alpha-value>)',
+        warn: 'rgb(var(--warn) / <alpha-value>)',
+        danger: 'rgb(var(--danger) / <alpha-value>)',
+        'danger-soft': 'rgb(var(--danger-soft) / <alpha-value>)'
+      }
+    }
+  }
+};
+</script>
 <style>
-:root{--red:#d32f2f;--dark:#b71c1c;--soft:#fdecea;--ink:#212121;--mu:#6b6b6b;--ln:#e0e0e0}
-*{box-sizing:border-box}
-body{margin:0;background:#fff;color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-.bar{background:var(--red);color:#fff;padding:14px 16px;text-align:center}
-.bar b{letter-spacing:.14em;font-size:20px}.bar span{display:block;font-size:13px;opacity:.92}
-.w{max-width:460px;margin:0 auto;padding:18px 16px 48px}
-h1{font-size:28px;line-height:1.15;margin:8px 0}h2{font-size:17px;margin:24px 0 8px}
-.mu{color:var(--mu)}.small{font-size:13px}
-.pill{display:inline-block;margin-top:12px;padding:6px 12px;border-radius:99px;background:var(--soft);color:var(--dark);font-size:14px;font-weight:600}
-.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.o{text-align:left;font:inherit;color:var(--ink);background:#fff;border:1.5px solid var(--ln);border-radius:12px;padding:14px;min-height:82px;cursor:pointer}
-.o b{display:block}.o span{color:var(--mu);font-size:13px}
-.o[aria-checked=true]{border-color:var(--red);background:var(--soft);box-shadow:inset 0 0 0 1px var(--red)}
-textarea{width:100%;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--ln);border-radius:10px;padding:10px;min-height:80px}
-.b{width:100%;font:600 16px system-ui,sans-serif;border:0;border-radius:12px;padding:15px;margin-top:16px;cursor:pointer;background:var(--red);color:#fff}
-.b:disabled{opacity:.4;cursor:not-allowed}
-.b.gh{background:#fff;color:var(--red);border:1.5px solid var(--red)}
-.t{border:1.5px solid var(--red);border-radius:14px;padding:16px;margin-top:16px}
-.id{font-size:30px;font-weight:800;letter-spacing:.08em;color:var(--red)}
-.bd{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:700}
-.s-pending{background:var(--soft);color:var(--dark)}.s-approved{background:var(--red);color:#fff}
-.s-completed,.s-rejected,.s-expired{background:#eee;color:#424242}
-.bell{background:var(--red);color:#fff;border-radius:12px;padding:14px 16px;margin-top:16px;font-weight:700}
-.bell small{display:block;font-weight:400;font-size:14px;margin-top:2px;opacity:.95}
-.err{background:var(--soft);color:var(--dark);border-radius:8px;padding:8px 10px;margin-top:12px;font-size:14px}
-:focus-visible{outline:3px solid var(--dark);outline-offset:2px}
+:root{
+  --bg:255 248 247;--ink:33 33 33;--card:255 255 255;--line:231 231 231;--muted:115 115 115;
+  --accent:211 47 47;--accent-soft:253 236 234;--on-accent:255 255 255;
+  --ok:36 122 69;--warn:217 119 6;--danger:183 28 28;--danger-soft:253 236 234;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:18 18 20;--ink:245 245 245;--card:28 28 32;--line:52 52 58;--muted:163 163 170;
+  --accent:239 83 80;--accent-soft:62 26 26;--on-accent:255 255 255;
+  --ok:74 222 128;--warn:251 191 36;--danger:252 165 165;--danger-soft:62 22 22;
+  color-scheme:dark;
+}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.rise{animation:rise .45s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.rise{animation:none}}
+[hidden]{display:none!important}
+svg.i{display:inline-block;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin 1s linear infinite}
 </style>
 </head>
-<body>
-<div class="bar"><b>ATTEND</b><span>Assistance, made simple.</span></div>
-<div class="w"><div id="app"><p class="mu">Loading…</p></div></div>
-<script>
-var TYPES=[['bill','Request Bill','Ask for your bill'],['menu','Request Menu','See the menu'],['staff','Call Staff','Get someone’s attention'],['other','Other Assistance','Something else']];
-var token=location.pathname.split('/')[2];
-function $(id){return document.getElementById(id)}
-function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-var info=null,cur=null,skew=0,dismissed=null,type=null,details='',err='',pollT=null,bellSeen=null;
+<body class="bg-bg text-ink">
+<div class="min-h-screen bg-bg text-ink">
+  <div class="mx-auto max-w-5xl px-4 pb-12 pt-5 sm:px-7" id="page" aria-live="polite"></div>
+</div>
 
-async function call(path,method,body){
-  var r=await fetch('/api/public/qr/'+token+path,{method:method||'GET',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
-  var j=await r.json().catch(function(){return {}});
-  if(!r.ok){var e=new Error(Array.isArray(j.message)?j.message.join(', '):(j.message||'Something went wrong'));e.status=r.status;e.data=j;throw e}
+<script>
+/* ---------- Icons (lucide paths) ---------- */
+const P = {
+  'arrow-right':'<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  'arrow-left':'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+  'check-circle':'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  'clock':'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  'droplets':'<path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"/><path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"/>',
+  'file-text':'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  'book-open':'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  'utensils':'<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+  'sparkles':'<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>',
+  'hand-helping':'<path d="M11 12h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 14"/><path d="m7 18 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 13 6 6"/>',
+  'receipt':'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/>',
+  'credit-card':'<rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/>',
+  'clipboard-list':'<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+  'glass-water':'<path d="M15.2 22H8.8a2 2 0 0 1-2-1.79L5 3h14l-1.81 17.21A2 2 0 0 1 15.2 22Z"/><path d="M6 12a5 5 0 0 1 6 0 5 5 0 0 0 6 0"/>',
+  'waves':'<path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>',
+  'soup':'<path d="M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9Z"/><path d="M7 21h10"/><path d="M19.5 12 22 6"/><path d="M16.25 3c.27.1.8.53.75 1.36-.06.83-.93 1.2-1 2.02-.05.78.34 1.24.73 1.62"/><path d="M11.25 3c.27.1.8.53.74 1.36-.05.83-.93 1.2-.98 2.02-.06.78.33 1.24.72 1.62"/><path d="M6.25 3c.27.1.8.53.75 1.36-.06.83-.93 1.2-1 2.02-.05.78.34 1.24.74 1.62"/>',
+  'circle-help':'<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+  'bell-ring':'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/><path d="M22 8c0-2.3-.8-4.3-2-6"/>',
+  'message-circle':'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  'loader':'<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
+  'map-pin':'<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+  'send':'<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+  'shield-check':'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  'coffee':'<path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/>',
+  'concierge-bell':'<path d="M3 20a1 1 0 0 1-1-1v-1a1 1 0 0 1 1-1h18a1 1 0 0 1 1 1v1a1 1 0 0 1-1 1Z"/><path d="m12 3 0 2"/><path d="M4 17a8 8 0 0 1 16 0"/>',
+  'chevron-down':'<path d="m6 9 6 6 6-6"/>',
+  'chevron-up':'<path d="m18 15-6-6-6 6"/>',
+  'moon':'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  'sun':'<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>'
+};
+const ic = (name, size = 16, cls = '') =>
+  `<svg class="i ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${P[name] || ''}</svg>`;
+
+/* ---------- Categories ---------- */
+const CATEGORIES = [
+  { key:'bill', title:'Request Bill', description:'Payment and billing assistance', icon:'receipt',
+    color:'from-orange-500/15 to-amber-500/5', accent:'text-orange-500',
+    options:[
+      {id:'bill', label:'Request my bill', icon:'file-text'},
+      {id:'payment', label:'Payment assistance', icon:'credit-card'},
+      {id:'correction', label:'Bill correction', icon:'clipboard-list'}]},
+  { key:'menu', title:'Request Menu', description:'Need a physical menu?', icon:'book-open',
+    color:'from-violet-500/15 to-purple-500/5', accent:'text-violet-500',
+    options:[
+      {id:'physical', label:'Physical menu', icon:'book-open'},
+      {id:'another', label:'Another menu', icon:'file-text'}]},
+  { key:'order', title:'Request Order', description:'Ordering and food follow-ups', icon:'utensils',
+    color:'from-emerald-500/15 to-green-500/5', accent:'text-emerald-500',
+    options:[
+      {id:'new_order', label:'Place a new order', icon:'utensils'},
+      {id:'take_order', label:'Take my order', icon:'concierge-bell'},
+      {id:'follow_up', label:'Follow up on my order', icon:'clock'},
+      {id:'missing', label:'Missing dish / item', icon:'soup'},
+      {id:'delayed', label:'Food taking too long', icon:'clock'}]},
+  { key:'supplies', title:'Other Supplies', description:'Everything you need at your table', icon:'glass-water',
+    color:'from-sky-500/15 to-blue-500/5', accent:'text-sky-500',
+    options:[
+      {id:'water', label:'Drinking water', icon:'droplets'},
+      {id:'tissues', label:'Tissues / napkins', icon:'waves'},
+      {id:'spoons', label:'Spoons / forks', icon:'utensils'},
+      {id:'plates', label:'Plates / bowls', icon:'soup'},
+      {id:'salt', label:'Salt / condiments', icon:'coffee'},
+      {id:'cutlery', label:'Other cutlery', icon:'utensils'}]},
+  { key:'other', title:'Other Assistance', description:'We’re here for anything else', icon:'hand-helping',
+    color:'from-pink-500/15 to-rose-500/5', accent:'text-pink-500',
+    options:[
+      {id:'waiter', label:'Call waiter / staff', icon:'bell-ring'},
+      {id:'cleaning', label:'Table cleaning', icon:'sparkles'},
+      {id:'assistance', label:'General assistance', icon:'message-circle'}]}
+];
+
+/* ---------- State ---------- */
+const token = location.pathname.split('/')[2];
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let phase = 'loading', info = null, cur = null, skew = 0, dismissed = null, pollT = null, bellSeen = null;
+let category = null, subChoice = null, note = '', busy = false, error = '';
+
+/* ---------- Theme ---------- */
+function applyTheme(t){
+  document.documentElement.setAttribute('data-theme', t);
+  try{ localStorage.setItem('attend.theme', t) }catch(e){}
+  const m = document.querySelector('meta[name=theme-color]');
+  if(m) m.setAttribute('content', t === 'dark' ? '#121214' : '#d32f2f');
+}
+function toggleTheme(){
+  applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  render();
+}
+(function(){
+  let t = null;
+  try{ t = localStorage.getItem('attend.theme') }catch(e){}
+  if(!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  applyTheme(t);
+})();
+
+/* ---------- API ---------- */
+async function call(path, method, body){
+  const r = await fetch('/api/public/qr/' + encodeURIComponent(token) + path, {
+    method: method || 'GET', headers: {'Content-Type':'application/json'},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const j = await r.json().catch(() => ({}));
+  if(!r.ok){
+    const e = new Error(Array.isArray(j.message) ? j.message.join(', ') : (j.message || 'Something went wrong'));
+    e.status = r.status; e.data = j; throw e;
+  }
   return j;
 }
-function isOpen(){return cur&&(cur.status==='pending'||cur.status==='approved')}
-
-async function load(){
-  try{
-    var j=await call('/requests/current');
-    skew=Date.parse(j.serverTime)-Date.now();
-    cur=(j.request&&j.request.id!==dismissed)?j.request:null;
-    err='';
-    if(cur&&cur.bellAt&&cur.bellAt!==bellSeen){bellSeen=cur.bellAt;notify()}
-  }catch(e){err='Connection problem. Retrying…'}
-  render();
-  clearTimeout(pollT);
-  if(isOpen())pollT=setTimeout(load,3000);
-}
+const isOpen = () => cur && (cur.status === 'pending' || cur.status === 'approved');
+const typeName = k => CATEGORIES.find(c => c.key === k)?.title || k || 'Request';
+const statusLabel = s => ({pending:'Waiting',approved:'Accepted',completed:'Completed',rejected:'Declined',expired:'Closed'})[s] || s;
 
 async function init(){
-  try{info=await call('')}
-  catch(e){$('app').innerHTML='<h1>QR not valid</h1><p class="mu">This QR code is invalid or has expired. Please ask the staff for help.</p>';return}
-  load();
-  setInterval(countdown,1000);
+  if(!token){ phase = 'unavailable'; render(); return }
+  try{ info = await call(''); }
+  catch(e){ phase = e.status === 404 ? 'unavailable' : 'error'; render(); return }
+  phase = 'ready';
+  await load();
+  setInterval(countdown, 1000);
 }
-
+async function load(){
+  try{
+    const j = await call('/requests/current');
+    if(j.serverTime){ const p = Date.parse(j.serverTime); if(Number.isFinite(p)) skew = p - Date.now() }
+    cur = (j.request && j.request.id !== dismissed) ? j.request : null;
+    if(cur && cur.bellAt && cur.bellAt !== bellSeen){ bellSeen = cur.bellAt; notify() }
+  }catch(e){ error = 'Connection problem. Retrying…' }
+  render();
+  clearTimeout(pollT);
+  if(isOpen()) pollT = setTimeout(load, 3000);
+}
 function notify(){
-  try{if(navigator.vibrate)navigator.vibrate([200,100,200])}catch(e){}
-  try{var c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=.1;o.start();setTimeout(function(){o.stop();c.close()},250)}catch(e){}
+  try{ if(navigator.vibrate) navigator.vibrate([200,100,200]) }catch(e){}
+  try{
+    const C = window.AudioContext || window.webkitAudioContext; if(!C) return;
+    const c = new C(), o = c.createOscillator(), g = c.createGain();
+    o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.value = .1; o.start();
+    setTimeout(() => { o.stop(); c.close() }, 250);
+  }catch(e){}
+}
+function countdown(){
+  const b = $('rem'); if(!b || !cur || !cur.remindAvailableAt) return;
+  const s = Math.ceil((Date.parse(cur.remindAvailableAt) - (Date.now() + skew)) / 1000);
+  b.disabled = s > 0;
+  b.textContent = s > 0 ? 'You can resend in ' + Math.floor(s/60) + ':' + String(s%60).padStart(2,'0') : 'Still waiting? Resend request';
 }
 
-function countdown(){
-  var b=$('rem');
-  if(!b||!cur||!cur.remindAvailableAt)return;
-  var s=Math.ceil((Date.parse(cur.remindAvailableAt)-(Date.now()+skew))/1000);
-  b.disabled=s>0;
-  b.textContent=s>0?'You can resend in '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'Still waiting? Resend request';
+/* ---------- Actions ---------- */
+function toggleCategory(key){
+  if(category === key){ category = null; subChoice = null; note = ''; error = ''; render(); return }
+  category = key; subChoice = null; note = ''; error = ''; render();
+  const el = document.querySelector('[aria-expanded="true"]');
+  if(el) el.scrollIntoView({behavior:'smooth', block:'start'});
+}
+function chooseOption(id){ note = $('note')?.value ?? note; subChoice = id; error = ''; render() }
+async function send(){
+  if(!category || !subChoice) return;
+  note = $('note')?.value ?? note;
+  const sel = CATEGORIES.find(c => c.key === category).options.find(o => o.id === subChoice);
+  busy = true; error = ''; render();
+  const details = ['Request: ' + sel.label, note.trim()].filter(Boolean).join(' — ');
+  try{
+    await call('/requests', 'POST', {type: category, details: details.slice(0, 300)});
+    category = null; subChoice = null; note = '';
+  }catch(e){
+    error = e.status === 429 ? 'Too many attempts. Please wait a moment.'
+      : (e.data && e.data.retryAfterSeconds) ? 'Please wait ' + e.data.retryAfterSeconds + ' seconds before resending.'
+      : e.message;
+  }
+  busy = false;
+  await load();
+}
+async function act(path){
+  if(!cur) return;
+  try{ error = ''; await call('/requests/' + encodeURIComponent(cur.id) + path, 'POST') }
+  catch(e){ error = (e.data && e.data.retryAfterSeconds) ? 'Please wait ' + e.data.retryAfterSeconds + ' seconds before resending.' : e.message }
+  await load();
+}
+const remind = () => act('/remind');
+const done = () => act('/complete');
+function newRequest(){ dismissed = cur?.id || null; cur = null; category = null; subChoice = null; note = ''; error = ''; render() }
+
+/* ---------- Views ---------- */
+function nav(){
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  return `<nav class="flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <span class="grid h-[30px] w-[30px] place-items-center rounded-lg bg-accent text-on-accent">${ic('bell-ring',17)}</span>
+      <span class="text-lg font-black tracking-[0.18em]">ATTEND</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="hidden rounded-full border border-line bg-card px-3 py-2 text-xs font-bold text-ok sm:inline-flex">● Customer portal</span>
+      <button type="button" onclick="toggleTheme()" aria-label="Toggle theme" class="grid h-9 w-9 place-items-center rounded-full border border-line bg-card text-muted transition hover:border-accent hover:text-accent">${ic(dark ? 'sun' : 'moon', 17)}</button>
+    </div>
+  </nav>`;
+}
+function hero(){
+  const venue = info?.restaurant?.name || 'Your restaurant';
+  const table = info?.table?.number ?? '—';
+  return `<header class="relative mt-7 overflow-hidden rounded-[28px] bg-[#172536] p-6 text-white shadow-xl sm:p-10">
+    <div class="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-sky-400/10 blur-3xl"></div>
+    <div class="pointer-events-none absolute -bottom-24 right-24 h-48 w-48 rounded-full bg-violet-400/10 blur-3xl"></div>
+    <div class="relative">
+      <div class="flex items-center justify-between gap-3">
+        <span class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/80">
+          <span class="h-2 w-2 rounded-full bg-emerald-400"></span>Restaurant assistance</span>
+        <span class="text-xs text-white/50">No app required</span>
+      </div>
+      <div class="mt-9 max-w-xl">
+        <p class="mb-2 text-sm font-medium text-sky-300">GOOD FOOD. BETTER SERVICE.</p>
+        <h1 class="text-4xl font-black leading-tight tracking-tight sm:text-5xl">How can we<br>help you<span class="text-sky-400">?</span></h1>
+        <p class="mt-4 max-w-md text-sm leading-7 text-white/65 sm:text-base">Enjoy your time. Request anything you need at your table without having to call out for staff.</p>
+      </div>
+      <div class="mt-8 flex flex-wrap items-center gap-3">
+        <div class="flex items-center gap-2 rounded-xl border border-white/10 bg-white/10 px-4 py-3">
+          ${ic('map-pin',17,'text-sky-300')}
+          <div><p class="text-[10px] font-medium uppercase tracking-wider text-white/45">Restaurant</p>
+          <p class="text-sm font-bold">${esc(venue)}</p></div>
+        </div>
+        <div class="rounded-xl border border-white/10 bg-white/10 px-4 py-3">
+          <p class="text-[10px] font-medium uppercase tracking-wider text-white/45">Your table</p>
+          <p class="text-sm font-bold">Table ${esc(table)}</p>
+        </div>
+      </div>
+    </div>
+  </header>`;
+}
+function footer(){
+  return `<footer class="mt-12 border-t border-line pt-6">
+    <div class="flex flex-col items-center justify-between gap-3 text-center sm:flex-row sm:text-left">
+      <div class="flex items-center gap-2">${ic('sparkles',16,'text-accent')}<span class="text-sm font-extrabold">Better service, effortlessly.</span></div>
+      <p class="text-xs text-muted">Powered by ATTEND · Restaurant assistance</p>
+    </div>
+  </footer>`;
+}
+function errBox(){
+  return error ? `<p role="alert" class="mt-4 rounded-xl bg-danger-soft p-3 text-sm font-semibold text-danger">${esc(error)}</p>` : '';
+}
+function viewStatus(){
+  const cardCls = 'mx-auto mt-20 max-w-md rounded-3xl border border-line bg-card p-8 text-center';
+  if(phase === 'loading')
+    return `<div class="grid min-h-[70vh] place-items-center">${ic('loader',32,'spin text-accent')}</div>`;
+  return `<div class="${cardCls}">${ic('circle-help',42,'mx-auto mb-4 text-warn')}
+    <h1 class="text-2xl font-extrabold">${phase === 'error' ? 'Something went wrong' : 'Table unavailable'}</h1>
+    <p class="mt-2 text-muted">Please check your connection or scan the table QR code again.</p></div>`;
+}
+function viewOpenRequest(){
+  const s = cur.status || 'pending';
+  const msgs = {
+    pending: cur.bellAt ? 'Staff know you are waiting.' : 'Staff will assist you shortly. You can resend if nobody comes in a few minutes.',
+    approved: 'Staff accepted your request. Please confirm below once you have been helped.',
+    rejected: cur.rejectReason ? esc(cur.rejectReason) : 'Staff could not take this request.',
+    completed: 'Thanks for confirming. Enjoy the rest of your visit!',
+    expired: 'This request was closed automatically.'
+  };
+  const titles = {pending:'Request sent', approved:'Help is on the way', rejected:'Request declined', completed:'All done', expired:'Request closed'};
+  const tone = s === 'rejected'
+    ? 'border-danger/30 bg-danger-soft text-danger'
+    : (s === 'completed' || s === 'expired') ? 'border-line bg-card text-muted'
+    : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500';
+  let actions = '';
+  if(s === 'pending')
+    actions = `<button id="rem" type="button" onclick="remind()" class="mt-5 flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-accent text-base font-extrabold text-on-accent shadow-lg shadow-accent/20 transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40">Still waiting? Resend request</button>`;
+  else if(s === 'approved')
+    actions = `<button type="button" onclick="done()" class="mt-5 flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-accent text-base font-extrabold text-on-accent shadow-lg shadow-accent/20 transition hover:brightness-110 active:scale-[0.98]">${ic('check-circle',18)}Mark as completed</button>`;
+  else
+    actions = `<button type="button" onclick="newRequest()" class="mt-5 flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-accent text-base font-extrabold text-on-accent shadow-lg shadow-accent/20 transition hover:brightness-110 active:scale-[0.98]">Make another request${ic('arrow-right',18)}</button>`;
+  const bell = (s === 'pending' && cur.bellAt)
+    ? `<div role="status" class="mt-4 flex items-center gap-3 rounded-2xl bg-accent p-4 text-on-accent">${ic('bell-ring',20)}<div><p class="text-sm font-extrabold">Someone will attend to you shortly.</p><p class="text-xs opacity-90">Thank you for your patience.</p></div></div>` : '';
+  return `<div class="mt-6 flex items-start gap-4 rounded-2xl border p-5 ${tone}">
+      ${ic('check-circle',24,'mt-1 shrink-0')}
+      <div><h3 class="font-extrabold text-ink">${titles[s] || 'Request update'}</h3>
+      <p class="mt-1 text-sm text-muted" role="status">${esc(typeName(cur.type))} · ${msgs[s] || 'Your request has been updated.'}</p></div>
+    </div>
+    ${bell}
+    <section class="mt-4 rounded-3xl border border-line bg-card p-5 sm:p-7">
+      <div class="flex items-center justify-between gap-3">
+        <div><p class="text-[10px] font-bold uppercase tracking-wider text-accent">REQUEST ID</p>
+        <p class="mt-1 text-3xl font-black tracking-widest text-accent">${esc(String(cur.id || '').slice(0,6).toUpperCase())}</p></div>
+        <span class="rounded-full bg-accent-soft px-3 py-1.5 text-xs font-extrabold text-accent">${esc(statusLabel(s))}</span>
+      </div>
+      <p class="mt-4 font-extrabold">${esc(typeName(cur.type))}</p>
+      ${cur.details ? `<p class="mt-1 text-sm text-muted [overflow-wrap:anywhere]">${esc(cur.details)}</p>` : ''}
+      ${cur.reminders ? `<p class="mt-2 text-xs text-muted">Resent ${esc(cur.reminders)} time(s)</p>` : ''}
+      ${errBox()}
+      ${actions}
+      ${s === 'pending' ? `<p class="mt-4 flex items-center justify-center gap-2 text-center text-xs text-muted">${ic('shield-check',15)}You can keep enjoying your time. We’ll update this screen when staff respond.</p>` : ''}
+    </section>`;
+}
+function viewOptions(){
+  const sc = CATEGORIES.find(c => c.key === category);
+  const so = sc.options.find(o => o.id === subChoice);
+  const venue = info?.restaurant?.name || 'Your restaurant';
+  const table = info?.table?.number ?? '—';
+  const opts = sc.options.map(o => {
+    const active = subChoice === o.id;
+    return `<button type="button" role="radio" aria-checked="${active}" onclick="chooseOption('${o.id}')"
+      class="flex items-center gap-3 rounded-2xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 ${active ? 'border-accent bg-accent-soft ring-1 ring-accent' : 'border-line bg-bg hover:border-accent/50'}">
+      <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl ${active ? 'bg-accent text-on-accent' : 'bg-card text-muted'}">${ic(o.icon,19)}</div>
+      <span class="flex-1 text-sm font-bold">${o.label}</span>
+      ${active ? ic('check-circle',19,'text-accent') : '<div class="h-5 w-5 rounded-full border border-line"></div>'}
+    </button>`;
+  }).join('');
+  return `<div class="relative rise border-t border-line px-5 pb-5 pt-5 sm:px-7 sm:pb-7">
+    <p class="text-sm font-extrabold">Select your request</p>
+    <p class="text-xs text-muted">Choose one of the following</p>
+    <div class="mt-4 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="${esc(sc.title)} options">${opts}</div>
+    <div class="mt-7">
+      <label for="note" class="flex items-center gap-2 text-sm font-extrabold">${ic('message-circle',16)}Anything else we should know? <span class="font-medium text-muted">(Optional)</span></label>
+      <textarea id="note" maxlength="300" rows="3" placeholder="Add details about your request..." oninput="note=this.value;$('cnt').textContent=this.value.length+'/300'"
+        class="mt-3 w-full resize-none rounded-2xl border border-line bg-bg p-4 text-sm text-ink outline-none transition placeholder:text-muted/60 focus:border-accent focus:ring-2 focus:ring-accent/10">${esc(note)}</textarea>
+      <p id="cnt" class="mt-1 text-right text-xs text-muted">${note.length}/300</p>
+    </div>
+    ${errBox()}
+    ${so ? `<div class="mt-5 rounded-2xl border border-accent/20 bg-accent-soft p-4">
+      <p class="text-[10px] font-bold uppercase tracking-wider text-accent">REQUEST PREVIEW</p>
+      <p class="mt-1 font-extrabold">${so.label}</p>
+      <p class="mt-1 text-xs text-muted">${esc(venue)} · Table ${esc(table)}</p></div>` : ''}
+    <button type="button" onclick="send()" ${(!subChoice || busy) ? 'disabled' : ''}
+      class="mt-5 flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-accent text-base font-extrabold text-on-accent shadow-lg shadow-accent/20 transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40">
+      ${busy ? `${ic('loader',20,'spin')}Sending request...` : `${ic('send',18)}Send request${ic('arrow-right',18)}`}
+    </button>
+    <p class="mt-4 flex items-center justify-center gap-2 text-xs text-muted">${ic('shield-check',15)}Your request will be sent directly to restaurant staff.</p>
+  </div>`;
+}
+function viewServices(){
+  const list = Array.isArray(info?.services)
+    ? CATEGORIES.filter(c => info.services.some(s => s.key === c.key))
+    : CATEGORIES;
+  const cards = list.map((item, index) => {
+    const open = category === item.key;
+    return `<div class="group rise relative self-start overflow-hidden rounded-3xl border bg-card transition duration-300 ${open ? 'border-accent/60 shadow-xl sm:col-span-2 lg:col-span-3' : 'border-line hover:-translate-y-1 hover:border-accent/60 hover:shadow-xl'}" style="animation-delay:${index * 70}ms">
+      <div class="pointer-events-none absolute inset-0 bg-gradient-to-br ${item.color} ${open ? 'opacity-100' : 'opacity-60'} transition group-hover:opacity-100"></div>
+      <button type="button" onclick="toggleCategory('${item.key}')" aria-expanded="${open}"
+        class="relative block w-full p-5 text-left active:scale-[0.99]">
+        <div class="flex items-start justify-between">
+          <div class="grid h-14 w-14 place-items-center rounded-2xl bg-bg shadow-sm transition duration-300 group-hover:scale-110"><span class="${item.accent}">${ic(item.icon,26)}</span></div>
+          <div class="grid h-9 w-9 place-items-center rounded-full border transition ${open ? 'border-accent bg-accent text-on-accent' : 'border-line group-hover:border-accent group-hover:bg-accent group-hover:text-on-accent'}">${ic('chevron-down',17,'transition-transform duration-300 ' + (open ? 'rotate-180' : ''))}</div>
+        </div>
+        <h3 class="mt-7 text-lg font-extrabold">${item.title}</h3>
+        <p class="mt-1 text-sm text-muted">${item.description}</p>
+        <div class="mt-5 flex items-center gap-2 text-xs font-bold text-accent">${open ? 'Hide options' : 'Explore service'} ${ic(open ? 'chevron-up' : 'chevron-down',14)}</div>
+      </button>
+      ${open ? viewOptions() : ''}
+    </div>`;
+  }).join('');
+  return `<div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">${cards}</div>`;
+}
+function viewHome(){
+  return `<section class="mt-10">
+    <p class="text-xs font-bold uppercase tracking-[0.18em] text-accent">YOUR DINING EXPERIENCE</p>
+    <h2 class="mt-2 text-2xl font-black tracking-tight sm:text-3xl">What do you need today?</h2>
+    <p class="mt-2 text-sm text-muted">Select a service and our team will be notified.</p>
+    ${viewServices()}
+  </section>`;
 }
 
 function render(){
-  var pill='<div class="pill">Table '+esc(info.table.number)+' · '+esc(info.branch.name)+' · '+esc(info.restaurant.name)+'</div>';
-  var e=err?'<div class="err" role="alert">'+esc(err)+'</div>':'';
-  if(!cur){
-    $('app').innerHTML='<h1>Need a hand?</h1><p class="mu">Request assistance without having to call out or wait to get someone’s attention.</p>'+pill+
-    '<h2>What do you need help with?</h2><div class="g" role="radiogroup">'+TYPES.map(function(t){
-      return '<button class="o" role="radio" aria-checked="'+(type===t[0])+'" onclick="pick(\''+t[0]+'\')"><b>'+t[1]+'</b><span>'+t[2]+'</span></button>'}).join('')+'</div>'+
-    '<h2>Additional details <span class="mu" style="font-weight:400">(optional)</span></h2><textarea id="d" maxlength="300">'+esc(details)+'</textarea>'+e+
-    '<button class="b" onclick="send()" '+(type?'':'disabled')+'>Request assistance</button>'+
-    '<p class="mu small" style="text-align:center">No app installation required · Free to request</p>';
-    return;
-  }
-  var s=cur.status,name=TYPES.filter(function(t){return t[0]===cur.type})[0];name=name?name[1]:cur.type;
-  var titles={pending:'Request sent',approved:'Help is on the way',rejected:'Request declined',completed:'All done',expired:'Request closed'};
-  var msgs={pending:cur.bellAt?'Staff know you are waiting.':'Staff have been notified. If nobody comes in a few minutes, you can resend your request.',
-    approved:'Staff accepted your request. Confirm below once you have been helped.',
-    rejected:cur.rejectReason?esc(cur.rejectReason):'Staff could not take this request.',
-    completed:'Thanks for confirming.',expired:'This request was closed automatically.'};
-  var bell=(s==='pending'&&cur.bellAt)?'<div class="bell" role="status">🔔 Someone will attend to you shortly.<small>Thank you for your patience.</small></div>':'';
-   var act=s==='pending'?''
-    :s==='approved'?'<button class="b" onclick="done()">Mark as completed</button>'
-    :'<button class="b gh" onclick="again()">'+(s==='rejected'?'Request again':'Make another request')+'</button>';
-  $('app').innerHTML='<h1>'+titles[s]+'</h1><p class="mu" role="status" aria-live="polite">'+msgs[s]+'</p>'+pill+bell+
-    '<div class="t"><div class="mu small">Request ID</div><div class="id">'+esc(cur.id.slice(0,6).toUpperCase())+'</div>'+
-    '<p style="margin:10px 0 0"><span class="bd s-'+s+'">'+(s==='pending'?'Waiting':s.charAt(0).toUpperCase()+s.slice(1))+'</span> '+esc(name)+(cur.reminders?' · resent ×'+cur.reminders:'')+'</p>'+
-    (cur.details?'<p class="mu" style="margin:6px 0 0">'+esc(cur.details)+'</p>':'')+'</div>'+e+act;
+  const page = $('page');
+  if(phase !== 'ready'){ page.innerHTML = viewStatus(); return }
+  const keepNote = document.activeElement && document.activeElement.id === 'note';
+  const pos = keepNote ? document.activeElement.selectionStart : 0;
+  page.innerHTML = nav() + hero() + (cur ? viewOpenRequest() : viewHome()) + footer();
+  if(keepNote){ const n = $('note'); if(n){ n.focus(); n.setSelectionRange(pos, pos) } }
   countdown();
 }
 
-function pick(k){var d=$('d');if(d)details=d.value;type=k;render()}
-async function run(fn){try{err='';await fn()}catch(e){err=(e.data&&e.data.retryAfterSeconds)?'Please wait '+e.data.retryAfterSeconds+'s before resending.':e.message}load()}
-function send(){run(async function(){details=$('d').value;await call('/requests','POST',{type:type,details:details});type=null;details=''})}
-function remind(){run(function(){return call('/requests/'+cur.id+'/remind','POST')})}
-function done(){run(function(){return call('/requests/'+cur.id+'/complete','POST')})}
-function again(){dismissed=cur.id;cur=null;type=null;details='';render()}
+render();
 init();
 </script>
 </body>
