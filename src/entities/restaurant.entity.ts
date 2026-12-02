@@ -27,6 +27,14 @@ export class Restaurant {
   @Column()
   name: string;
 
+  @Column({
+    name: 'owner_name',
+    type: 'varchar',
+    length: 120,
+    nullable: true,
+  })
+  ownerName: string | null;
+
   @Column({ unique: true })
   email: string;
 
