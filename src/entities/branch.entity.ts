@@ -12,4 +12,6 @@ export class Branch {
   @Column() branchName: string;
   @Column() address: string;
   @CreateDateColumn() createdAt: Date;
+  @Column({ type: 'varchar', nullable: true })
+staffPasswordHash: string | null;
 }

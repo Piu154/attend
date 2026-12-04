@@ -14,13 +14,14 @@ import { AdminGuard } from '../common/admin.guard';
 import { RestaurantsService } from '../services/restaurants.service';
 import { StatusQueryDto } from '../dto/dtos';
 import { MailService } from '../mail/mail.service';
-
+import { InvitationsService } from '../services/invitations.service';
 @Controller('admin/restaurants')
 @UseGuards(AdminGuard)
 export class AdminController {
   constructor(
     private readonly svc: RestaurantsService,
     private readonly mailService: MailService,
+    private readonly invitations: InvitationsService,
   ) {}
 
   @Get()
@@ -29,10 +30,13 @@ export class AdminController {
   }
 
   @Patch(':id/approve')
-  approve(@Param('id', ParseUUIDPipe) id: string) {
-    return this.svc.setStatus(id, 'approved');
-  }
+async approve(@Param('id', ParseUUIDPipe) id: string) {
+  const result = await this.invitations.approveAndInvite(id);
 
+  console.log('APPROVAL EMAIL RESULT:', result);
+
+  return result;
+}
   @Patch(':id/reject')
   reject(@Param('id', ParseUUIDPipe) id: string) {
     return this.svc.setStatus(id, 'rejected');

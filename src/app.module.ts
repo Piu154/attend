@@ -66,12 +66,18 @@ import { AdminSessionGuard } from './common/admin-session.guard';
 import { AdminSessionService } from './services/admin-session.service';
 import { RegistrationModule } from './registration/registration.module';
 import { MailModule } from './mail/mail.module';
+import { AccountInvitations1700000000012 } from './migrations/1700000000012-account-invitations';
+import { AccountInvitation } from './entities/account-invitation.entity';
+import { InvitationsService } from './services/invitations.service';
+import { AdminInvitationsController, SetupController } from './controllers/invitations.controller';
 import { AddOwnerName1700000000011 } from './migrations/1700000000011-add-owner-name';
+import { BranchSharedStaffPassword1700000000013 } from './migrations/1700000000013-branch-shared-staff-password';
 const entities = [Restaurant, Branch, RestaurantTable, QrCode, MenuCategory, MenuItem, AssistRequest,
   RestaurantSettings, User, CustomerSession, RequestNotification, RequestStatusHistory,AdminUser,
   AdminSession,
   AdminPasswordReset,
   AdminActivityLog,
+  AccountInvitation
 ];
 
 @Module({
@@ -93,7 +99,7 @@ const entities = [Restaurant, Branch, RestaurantTable, QrCode, MenuCategory, Men
         type: 'postgres' as const,
         url: cfg.get<string>('DATABASE_URL') ?? 'postgres://attend:attend@localhost:5432/attend',
         entities,
-       migrations: [AddOwnerName1700000000011,InitSchema1700000000000, MenuSchema1700000000001, AssistRequests1700000000002, Phase2Design1700000000003, RequestBell1700000000004,PlatformUpgrade1700000000005,BranchStaff1700000000006,RequestTracking1700000000007,FiveServices1700000000008, StaffLabelsReview1700000000009,AdminAuth1700000000010,],
+       migrations: [AddOwnerName1700000000011,InitSchema1700000000000, MenuSchema1700000000001, AssistRequests1700000000002, Phase2Design1700000000003, RequestBell1700000000004,PlatformUpgrade1700000000005,BranchStaff1700000000006,RequestTracking1700000000007,FiveServices1700000000008, StaffLabelsReview1700000000009,AdminAuth1700000000010,AccountInvitations1700000000012,BranchSharedStaffPassword1700000000013],
         migrationsRun: true,
         synchronize: false,
       }),
@@ -102,8 +108,8 @@ const entities = [Restaurant, Branch, RestaurantTable, QrCode, MenuCategory, Men
     RegistrationModule,
     MailModule
   ],
-  controllers: [AdminUsersController,AdminAuthController,RestaurantsController, AdminController, RootController,BranchesController, TablesController, PublicController, MenuController, CustomerPageController, AssistPublicController, RequestsController, HealthController, AuthController,AdminVenuesController,AdminStaffController,TrackController],
-  providers: [AdminUsersService,AdminSessionService,
+  controllers: [AdminUsersController,AdminAuthController,RestaurantsController, AdminController, RootController,BranchesController, TablesController, PublicController, MenuController, CustomerPageController, AssistPublicController, RequestsController, HealthController, AuthController,AdminVenuesController,AdminStaffController,TrackController,AdminInvitationsController, SetupController],
+  providers: [AdminUsersService,AdminSessionService,InvitationsService,
 AdminSessionGuard,AdminAuthService,AdminVenuesService,AuthService, AssistService, MenuService, RestaurantsService, BranchesService, TablesService, AdminGuard, RestaurantGuard,AdminStaffService],
 })
 export class AppModule {}

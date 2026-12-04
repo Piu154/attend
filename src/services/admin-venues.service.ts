@@ -33,6 +33,8 @@ export class AdminVenuesService {
     const rows = await this.ds.query(
       `SELECT r."id", r."name", r."email", r."slug", r."tenantType", r."planTier", r."status", r."paymentStatus", r."googleReviewUrl",
        r."phone", r."address", COALESCE(to_jsonb(r)->>'owner_name', to_jsonb(r)->>'ownerName') AS "ownerName",
+                     (SELECT count(*) FROM "users" u WHERE u."restaurantId" = r."id" AND u."role" = 'owner')::int AS "ownerCount",
+              (SELECT max(i."createdAt") FROM "account_invitations" i WHERE i."restaurantId" = r."id") AS "invitedAt",
               to_char(r."paidUntil", 'YYYY-MM-DD') AS "paidUntil", r."createdAt",
               (SELECT count(*) FROM "branches" b WHERE b."restaurantId" = r."id")::int AS "branchCount",
               (SELECT count(*) FROM "restaurant_tables" t JOIN "branches" b ON b."id" = t."branchId"
@@ -53,6 +55,7 @@ export class AdminVenuesService {
         id: r.id, name: r.name, email: r.email, slug: r.slug, tenantType: r.tenantType, status: r.status,
                planTier: r.planTier, planLabel: plan.label, createdAt: r.createdAt, googleReviewUrl: r.googleReviewUrl,
         ownerName: r.ownerName, phone: r.phone, address: r.address,
+                accountReady: r.ownerCount > 0, invitedAt: r.invitedAt,
         usage: {
           branches: r.branchCount, includedBranches: plan.includedBranches,
           activeTables: r.activeTableCount, includedTables: plan.includedTables,

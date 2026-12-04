@@ -1,80 +1,162 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { randomBytes } from 'crypto';
+import { Repository } from 'typeorm';
+
 import { Branch } from '../entities/branch.entity';
 import { User } from '../entities/user.entity';
 import { isUniqueViolation } from '../common/crypto';
 import { hashPassword } from '../common/password';
-import { generatePassword, slugify } from '../common/venue-utils';
+import { generatePassword } from '../common/venue-utils';
 
-/** The ONE shared staff login of a branch. Created and managed only by the platform owner. */
 @Injectable()
 export class AdminStaffService {
   constructor(
-    @InjectRepository(User) private users: Repository<User>,
-    @InjectRepository(Branch) private branches: Repository<Branch>,
-    private ds: DataSource,
+    @InjectRepository(User)
+    private users: Repository<User>,
+
+    @InjectRepository(Branch)
+    private branches: Repository<Branch>,
   ) {}
 
   private async branchOrFail(branchId: string) {
-    const b = await this.branches.findOne({ where: { id: branchId }, relations: { restaurant: true } });
-    if (!b) throw new NotFoundException('Branch not found');
-    return b;
+    const branch = await this.branches.findOne({
+      where: { id: branchId },
+    });
+
+    if (!branch) {
+      throw new NotFoundException('Branch not found');
+    }
+
+    return branch;
   }
 
-  private staffOf(branchId: string) {
-    return this.users.findOne({ where: { branchId, role: 'staff' } });
+  private async staffOrFail(staffId: string) {
+    const staff = await this.users.findOne({
+      where: {
+        username: staffId,
+        role: 'staff',
+      },
+    });
+
+    if (!staff) {
+      throw new NotFoundException('Staff member not found');
+    }
+
+    return staff;
   }
 
-  /** Every branch of a venue with the status of its staff login (the password is never returned). */
-  async listForVenue(venueId: string) {
-    return this.ds.query(
-      `SELECT b."id" AS "branchId", b."branchName", u."username", u."isActive", u."lastLoginAt"
-         FROM "branches" b
-         LEFT JOIN "users" u ON u."branchId" = b."id" AND u."role" = 'staff'
-        WHERE b."restaurantId" = $1 ORDER BY b."createdAt"`,
-      [venueId],
+  // List all employees belonging to one branch.
+  async listForBranch(branchId: string) {
+    await this.branchOrFail(branchId);
+
+    const staff = await this.users.find({
+      where: {
+        branchId,
+        role: 'staff',
+      },
+      order: {
+        createdAt: 'ASC',
+      },
+    });
+
+    return staff.map((member) => ({
+      id: member.id,
+      name: member.name,
+      staffId: member.username,
+      branchId: member.branchId,
+      isActive: member.isActive,
+      lastLoginAt: member.lastLoginAt,
+      createdAt: member.createdAt,
+    }));
+  }
+
+  // Create an individual employee with a unique Staff ID.
+  async create(branchId: string, name: string) {
+    await this.branchOrFail(branchId);
+
+    const employeeName = name?.trim();
+
+    if (!employeeName || employeeName.length > 100) {
+      throw new BadRequestException(
+        'Enter an employee name (maximum 100 characters)',
+      );
+    }
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const staffId = `STF-${randomBytes(4).toString('hex').toUpperCase()}`;
+
+      try {
+        const employee = this.users.create({
+          restaurantId: (await this.branchOrFail(branchId)).restaurantId,
+          branchId,
+          name: employeeName,
+          email: null,
+          username: staffId,
+          passwordHash: null,
+          role: 'staff',
+          isActive: true,
+        });
+
+        const saved = await this.users.save(employee);
+
+        return {
+          id: saved.id,
+          name: saved.name,
+          staffId: saved.username,
+          branchId: saved.branchId,
+          isActive: saved.isActive,
+        };
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          continue;
+        }
+
+        throw error;
+      }
+    }
+
+    throw new ConflictException(
+      'Could not generate a unique Staff ID. Please try again.',
     );
   }
 
-  /** Creates the branch login, e.g. kfc_salt_lake_staff. The password is shown ONCE. */
-  async create(branchId: string) {
-    const b = await this.branchOrFail(branchId);
-    if (await this.staffOf(branchId)) {
-      throw new ConflictException('This branch already has a staff login. Use reset password instead.');
-    }
-    const base = `${slugify(b.restaurant.name)}_${slugify(b.branchName, 'branch')}_staff`.replace(/-/g, '_');
-    let username = base;
-    for (let n = 2; await this.users.count({ where: { username } }); n++) username = `${base}_${n}`;
-    const password = generatePassword();
-    try {
-      await this.users.save(this.users.create({
-        restaurantId: b.restaurantId, branchId, name: `${b.restaurant.name} ${b.branchName} Staff`,
-        username, email: null, passwordHash: await hashPassword(password), role: 'staff',
-      }));
-    } catch (e) {
-      if (isUniqueViolation(e)) throw new ConflictException('This branch already has a staff login.');
-      throw e;
-    }
-    return { venue: b.restaurant.name, branch: b.branchName, username, password };
+  // Generate or reset the one shared password for the branch.
+  async resetBranchPassword(branchId: string) {
+    const branch = await this.branchOrFail(branchId);
+
+    const password = generatePassword(10);
+
+    await this.branches.update(branchId, {
+      staffPasswordHash: await hashPassword(password),
+    });
+
+    return {
+      branchId: branch.id,
+      branchName: branch.branchName,
+      password,
+      message: 'Shared branch password updated successfully',
+    };
   }
 
-  /** New password for the branch login. The old one stops working immediately. */
-  async reset(branchId: string) {
-    const b = await this.branchOrFail(branchId);
-    const staff = await this.staffOf(branchId);
-    if (!staff) throw new NotFoundException('This branch has no staff login yet');
-    const password = generatePassword();
-    await this.users.update(staff.id, { passwordHash: await hashPassword(password) });
-    return { venue: b.restaurant.name, branch: b.branchName, username: staff.username, password };
-  }
+  // Activate or deactivate only one employee.
+  async setActive(staffId: string, isActive: boolean) {
+    const staff = await this.staffOrFail(staffId);
 
-  /** Disable or enable the branch login. A disabled login cannot sign in. */
-  async setActive(branchId: string, isActive: boolean) {
-    await this.branchOrFail(branchId);
-    const staff = await this.staffOf(branchId);
-    if (!staff) throw new NotFoundException('This branch has no staff login yet');
     await this.users.update(staff.id, { isActive });
-    return { username: staff.username, isActive };
+
+    return {
+      staffId: staff.username,
+      name: staff.name,
+      isActive,
+      message: isActive
+        ? 'Staff member activated successfully'
+        : 'Staff member deactivated successfully',
+    };
   }
 }
